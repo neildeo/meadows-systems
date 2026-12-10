@@ -1,0 +1,11 @@
+[project]
+name = "meadows-systems"
+version = "0.1.0"
+description = "Explorations in system dynamics and simulation"
+requires-python = ">=3.14"
+
+dependencies = [
+    "numpy",
+    "scipy",
+    "matplotlib",
+]
