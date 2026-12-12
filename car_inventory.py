@@ -1,7 +1,7 @@
 from dataclasses import dataclass
-from typing import Callable
+import dataclasses
+from typing import Callable, Self
 from math import ceil
-from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 import numpy as np
 from numpy.typing import NDArray
@@ -118,51 +118,6 @@ def initial_condition(scenario: Scenario) -> NDArray[np.float64]:
         return np.array([scenario.initial_inventory])
 
 
-def plot_result(ode_sol, scenario: Scenario, ax: Axes):
-    ax.plot(ode_sol.t, ode_sol.y[0])
-    ax.grid(True)
-    ax.set_title(scenario.name)
-    ax.set_xlabel("Time (days)")
-    ax.set_ybound(lower=0)
-    ax.set_ylabel("Cars")
-
-
-def get_scenarios() -> list[Scenario]:
-    return [
-        Scenario(
-            "No delays; demand from 10 to 15 at day 20",
-            100,
-            10,
-            5,
-            lambda t: demand_step_change(t, 10, 15, 20),
-        ),
-        Scenario(
-            "Fixed perception delay (4d); demand from 10 to 15 at day 20",
-            100,
-            10,
-            5,
-            lambda t: demand_step_change(t, 10, 15, 20),
-            FixedLag(4),
-        ),
-        Scenario(
-            "Perceive rolling average (8d); demand from 10 to 15 at day 20",
-            100,
-            10,
-            5,
-            lambda t: demand_step_change(t, 10, 15, 20),
-            RollingAvg(8),
-        ),
-        Scenario(
-            "Perceive exp smoothed (4d); demand from 10 to 15 at day 20",
-            100,
-            10,
-            5,
-            lambda t: demand_step_change(t, 10, 15, 20),
-            ExpSmoothing(4),
-        ),
-    ]
-
-
 @dataclass(frozen=True)
 class SimulationResult:
     scenario: Scenario
@@ -170,6 +125,7 @@ class SimulationResult:
     inventory: NDArray[np.float64]
     actual_demand: NDArray[np.float64]
     perceived_demand: NDArray[np.float64]
+    ordered: NDArray[np.float64]
 
 
 def simulate(scenario: Scenario) -> SimulationResult:
@@ -199,12 +155,15 @@ def simulate(scenario: Scenario) -> SimulationResult:
             lambda t: observed_demand(t, scenario)
         )(t_points)
 
+    O = np.array([ordered(i, p, scenario) for i, p in zip(I, P)])
+
     return SimulationResult(
         scenario,
         t_points,
         I,
         D,
         P,
+        O,
     )
 
 
@@ -212,6 +171,51 @@ def simulate(scenario: Scenario) -> SimulationResult:
 class Experiment:
     name: str
     scenarios: list[Scenario]
+
+    @classmethod
+    def compare_perception_regimes(
+        cls,
+        name: str,
+        baseline: Scenario,
+        mean_information_age_days: float,
+    ) -> Self:
+        # Validation: baseline is a perfect information scenario,
+        # mean info age is positive
+        if not isinstance(baseline.perceived_demand, PerfectInformation):
+            raise ValueError(
+                f"Expected a baseline scenario with perfect information, got {baseline}")
+
+        if mean_information_age_days <= 0:
+            raise ValueError(
+                f"mean_information_age_days must be a positive number, received {mean_information_age_days}")
+
+        fixed_lag = dataclasses.replace(
+            baseline,
+            name="Fixed lag",
+            perceived_demand=FixedLag(mean_information_age_days)
+        )
+
+        rolling_avg = dataclasses.replace(
+            baseline,
+            name="Rolling average",
+            perceived_demand=RollingAvg(mean_information_age_days * 2),
+        )
+
+        exp_smoothed = dataclasses.replace(
+            baseline,
+            name="Exponentially smoothed",
+            perceived_demand=ExpSmoothing(mean_information_age_days),
+        )
+
+        return cls(
+            name,
+            [
+                baseline,
+                fixed_lag,
+                rolling_avg,
+                exp_smoothed,
+            ]
+        )
 
     def run(self) -> list[SimulationResult]:
         return [simulate(s) for s in self.scenarios]
@@ -239,6 +243,11 @@ class Experiment:
                 "Cars/day",
                 lambda r: r.perceived_demand,
             ),
+            PlotPanel(
+                "Order rate",
+                "Cars/day",
+                lambda r: r.ordered,
+            )
         ]
 
         # Determine grid dimensions.
@@ -376,9 +385,16 @@ class PlotPanel:
 
 
 def main():
-    experiment = Experiment(
-        name="Demand step — perception regime comparison",
-        scenarios=get_scenarios(),
+    experiment = Experiment.compare_perception_regimes(
+        "Comparison of demand perception regimes",
+        Scenario(
+            "Perfect information",
+            100,
+            10,
+            5,
+            lambda t: demand_step_change(t, 10, 15, 20),
+        ),
+        4.0
     )
 
     experiment.plot()
