@@ -2,8 +2,33 @@ from dataclasses import dataclass
 from typing import Callable
 from matplotlib.axes import Axes
 import numpy as np
-from scipy.integrate import solve_ivp
+from scipy.integrate import solve_ivp, quad
 import matplotlib.pyplot as plt
+
+
+@dataclass(frozen=True)
+class PerfectInformation:
+    pass
+
+
+@dataclass(frozen=True)
+class FixedLag:
+    lag_days: float
+
+
+@dataclass(frozen=True)
+class RollingAvg:
+    window_length: float
+
+
+@dataclass(frozen=True)
+class ExpSmoothing:
+    window_length: float
+
+
+type PerceivedDemand = (
+    PerfectInformation | FixedLag | RollingAvg | ExpSmoothing
+)
 
 
 @dataclass(frozen=True)
@@ -13,6 +38,7 @@ class Scenario:
     target_inv_coverage_days: float
     inv_adjustment_time_days: float
     demand: Callable[[float], float]
+    perceived_demand: PerceivedDemand = PerfectInformation()
     model_days: int = 100
 
 
@@ -24,15 +50,31 @@ def sold(t: float, scenario: Scenario) -> float:
     return scenario.demand(t)
 
 
+def observed_demand(t: float, scenario: Scenario) -> float:
+    match scenario.perceived_demand:
+        case PerfectInformation():
+            return scenario.demand(t)
+        case FixedLag(lag_days=lag):
+            return scenario.demand(max(t - lag, 0))
+        case RollingAvg(window_length=l):
+            def extended_demand(s): return scenario.demand(max(s, 0))
+            return quad(
+                extended_demand,
+                t - l,
+                t
+            )[0] / l
+        case _:
+            raise NotImplementedError
+
+
 def ordered(t: float, I: float, scenario: Scenario) -> float:
     """
-    Proprietor knows demand at time t. She orders enough
-    to fill the demand, as well as enough to make up present
-    shortfall over a period of INV_ADJUSTMENT_TIME_DAYS.
+    Proprietor orders enough at time t to replace current demand, as well as enough to make up present shortfall over a period of INV_ADJUSTMENT_TIME_DAYS, based on her perception of demand (which may differ from actual demand depending on the scenario).
     """
-    desired_inv = scenario.demand(t) * scenario.target_inv_coverage_days
+    desired_inv = observed_demand(
+        t, scenario) * scenario.target_inv_coverage_days
     shortfall_makeup = (desired_inv - I) / scenario.inv_adjustment_time_days
-    return max(scenario.demand(t) + shortfall_makeup, 0)
+    return max(observed_demand(t, scenario) + shortfall_makeup, 0)
 
 
 def deriv(t: float, I: float, scenario: Scenario) -> float:
@@ -55,19 +97,28 @@ def plot_result(ode_sol, scenario: Scenario, ax: Axes):
 def get_scenarios() -> list[Scenario]:
     return [
         Scenario(
-            "No delays; demand from 10 to 12 at day 20",
+            "No delays; demand from 10 to 15 at day 20",
             100,
             10,
             5,
-            lambda t: demand_step_change(t, 10, 12, 20),
+            lambda t: demand_step_change(t, 10, 15, 20),
         ),
         Scenario(
-            "No delays; demand from 10 to 3 at day 20",
+            "Fixed perception delay (4d); demand from 10 to 15 at day 20",
             100,
             10,
             5,
-            lambda t: demand_step_change(t, 10, 3, 20),
-        )
+            lambda t: demand_step_change(t, 10, 15, 20),
+            FixedLag(4),
+        ),
+        Scenario(
+            "Perceive rolling average (4d); demand from 10 to 15 at day 20",
+            100,
+            10,
+            5,
+            lambda t: demand_step_change(t, 10, 15, 20),
+            RollingAvg(4),
+        ),
     ]
 
 
