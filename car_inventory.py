@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from typing import Callable
 from matplotlib.axes import Axes
 import numpy as np
+from numpy.typing import NDArray
 from scipy.integrate import solve_ivp, quad
 import matplotlib.pyplot as plt
 
@@ -23,7 +24,7 @@ class RollingAvg:
 
 @dataclass(frozen=True)
 class ExpSmoothing:
-    window_length: float
+    time_constant_days: float
 
 
 type PerceivedDemand = (
@@ -67,22 +68,52 @@ def observed_demand(t: float, scenario: Scenario) -> float:
             raise NotImplementedError
 
 
-def ordered(t: float, I: float, scenario: Scenario) -> float:
+def ordered(
+    I: float,
+    P: float,
+    scenario: Scenario
+) -> float:
     """
-    Proprietor orders enough at time t to replace current demand, as well as enough to make up present shortfall over a period of INV_ADJUSTMENT_TIME_DAYS, based on her perception of demand (which may differ from actual demand depending on the scenario).
+    Proprietor orders enough at time t to replace current demand, as well as enough to make up present shortfall over a period of INV_ADJUSTMENT_TIME_DAYS, based on her perception of demand P (which may differ from actual demand depending on the scenario).
     """
-    desired_inv = observed_demand(
-        t, scenario) * scenario.target_inv_coverage_days
+    desired_inv = P * scenario.target_inv_coverage_days
     shortfall_makeup = (desired_inv - I) / scenario.inv_adjustment_time_days
-    return max(observed_demand(t, scenario) + shortfall_makeup, 0)
+    return max(P + shortfall_makeup, 0)
 
 
-def deriv(t: float, I: float, scenario: Scenario) -> float:
-    """The rate of change of inventory
+def deriv(
+    t: float,
+    y: NDArray[np.float64],
+    scenario: Scenario
+) -> NDArray[np.float64]:
+    """System derivative
 
-    Equal to ordered - sold
+    If P is modelled differentially (i.e. exp smoothing), y = (I, P).
+    Otherwise, y = I.
     """
-    return ordered(t, I, scenario) - sold(t, scenario)
+    # Add type validation: ExpSmoothing <=> len(y) == 2, else 1
+    if isinstance(scenario.perceived_demand, ExpSmoothing):
+        I = y[0]
+        P = y[1]
+        act = scenario.demand(t)
+        smoothing_days = scenario.perceived_demand.time_constant_days
+
+        return np.array([
+            ordered(I, P, scenario) - sold(t, scenario),
+            (act - P) / smoothing_days,
+        ])
+    else:
+        I = y[0]
+        obs = observed_demand(t, scenario)
+
+        return np.array([ordered(I, obs, scenario) - sold(t, scenario)])
+
+
+def initial_condition(scenario: Scenario) -> NDArray[np.float64]:
+    if isinstance(scenario.perceived_demand, ExpSmoothing):
+        return np.array([scenario.initial_inventory, scenario.demand(0)])
+    else:
+        return np.array([scenario.initial_inventory])
 
 
 def plot_result(ode_sol, scenario: Scenario, ax: Axes):
@@ -112,12 +143,20 @@ def get_scenarios() -> list[Scenario]:
             FixedLag(4),
         ),
         Scenario(
-            "Perceive rolling average (4d); demand from 10 to 15 at day 20",
+            "Perceive rolling average (8d); demand from 10 to 15 at day 20",
             100,
             10,
             5,
             lambda t: demand_step_change(t, 10, 15, 20),
-            RollingAvg(4),
+            RollingAvg(8),
+        ),
+        Scenario(
+            "Perceive exp smoothed (4d); demand from 10 to 15 at day 20",
+            100,
+            10,
+            5,
+            lambda t: demand_step_change(t, 10, 15, 20),
+            ExpSmoothing(4),
         ),
     ]
 
@@ -138,7 +177,7 @@ def main():
         ode_sol = solve_ivp(
             deriv,
             (t_points.min(), t_points.max()),
-            [s.initial_inventory],
+            initial_condition(s),
             t_eval=t_points,
             args=(s,),
             rtol=1e-8,
