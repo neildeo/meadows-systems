@@ -15,5 +15,5 @@ bibliography: references.bib
 format:
   html:
     theme: cosmo
-    code-fold: true
+    echo: false
     fig-format: svg

@@ -1,35 +1,52 @@
 # A starter system: the car dealership
 
-To understand some of the phenomena one finds when studying dynamical systems, we will use the first meaningfully analysed example in @meadows_thinking_2008: that of a car dealership. The fundamental model is simple:
+To understand some of the phenomena one finds when studying dynamical systems, we will use the first detailed example in @meadows_thinking_2008: that of a car dealership. The fundamental model is simple:
 
 * the owner must retain inventory, $I(t)$ of cars to sell to customers, purchased from a factory;
 * customers purchase cars from the dealership at a daily rate measured instantaneously by demand, $D(t)$;
-* the owner seeks to maintain inventory at a fixed multiple of (what she perceives to be) the demand rate. In order to smooth adjustments out over a sensible window, to avoid sharp corrections which might cause logistical issues, she aims to make this corrections over a set number of days.
+* the owner seeks to maintain inventory at a fixed multiple of (what she perceives to be) the demand rate. In order to smooth adjustments out over a sensible window, to avoid sharp corrections which might cause logistical issues, she aims to make these corrections over a set number of days.
 
 The first two points here are fairly non-negotiable in any business which sells to customers. The third point, the inventory strategy, is more specific, but this is a common practice intended to balance having sufficient inventory on hand to avoid stockouts, while not maintaining excessive inventory which incurs a high storage cost.
 
-Note also that this inventory strategy is highly dependent upon exactly what measure of demand the owner can observe. The best scenario is that she has perfect information, i.e. knows $D(t)$ at time $t$. However, this is rather unrealistic - demand is an abstract, intangible concept after all - and so often we model different observation regimes.
+Note also that this inventory strategy is highly dependent upon exactly what measure of demand the owner can observe. The idealised scenario is that she has perfect information, i.e. knows $D(t)$ at time $t$. However, this is rather unrealistic - demand is an abstract, intangible concept after all - and so often we model different observation regimes.
 
-In order to get this system to do interesting things, we need $D(t)$ to vary in time - if demand is stationary, the system just remains at a flat equilibrium. We will see how different trajectories for $D$ combine with different information regimes.
+In order to get this system to do interesting things, we need $D(t)$ to vary in time - if demand is stationary, the system just settles into a stable equilibrium in a straightforward manner (this is certainly not the case for all dynamical systems!). We will see how different trajectories for $D$ combine with different information regimes.
 
 ## Dynamics
 
 To specify the dynamics of the system, we need to define a few constants:
 
 * $c$, the **coverage multiplier** for target inventory. That is, at time $t$ the owner aims to achieve $I(t) = c D(t)$;
-* $d$, the **adjustment timespan**. At time $t$, the owner orders so that the target $I = c D$ will be achieved in exactly $d$ days.
+* $d$, the **inventory adjustment time constant**. At time $t$, the owner orders so that the target $I = c D$ would be achieved in exactly $d$ days, assuming all values remain constant over that period.
 
-We can then write the dynamics of this system as a simple system of ordinary differential equations (ODEs):
+Intuitively, larger $c$ values are more conservative: they reduce the risk of stockouts, but result in a larger inventory accumulating which costs more to store and maintain. Larger $d$ values smooth out changes to the order rate over a longer window, which keeps the order rate stable, but if demand is changing rapidly then ordering may not keep up.
+
+We can write the order rate as follows:
 
 $$
-\frac{\mathrm{d}I}{\mathrm{d}t} = \frac{\max \left( c D - I , 0 \right)}{d}
-$$ {#eq-I-deriv}
+O(t) = \max \left( D(t) + \frac{c D(t) - I(t)}{d} , 0 \right)
+$$ {#eq-O-defn}
 
-We assume that she cannot return cars to the factory, hence the max. 
+The max reflects the fact that cars cannot be returned to the factory, i.e. negative orders are not allowed.
+We can then write the dynamics of this system as a simple ordinary differential equation (ODE):
+
+$$
+\frac{\mathrm{d}I}{\mathrm{d}t} = O(t) - D(t)
+$$ {#eq-I-deriv}
 
 ## Perfect information
 
 Equation (@eq-I-deriv) assumes that $D(t)$ is knowable at time $t$, i.e. the owner has perfect information. Later on we will remove this idealisation, but for now it is a useful benchmark for how the system behaves under different demand trajectories.
+
+We use the following parameter values:
+
+| Parameter | Value |
+| --------- | ----: |
+| Coverage multiplier, $c$ | 10 |
+| Adjustment time constant, $d$ | 5 |
+| Initial inventory | 100 |
+
+These are somewhat arbitrarily chosen, but they allow us to view simple behaviour of the system in different scenarios.
 
 
 ```{python}
@@ -68,17 +85,13 @@ experiments = [
     )
     for s in scenarios
 ]
-
-for e in experiments:
-    e.run()
 ```
 
-The particular values of parameters is not important here, let us focus on the behaviour of the system. 
 
 A step change in demand causes the order rate to shoot up, before gradually decreasing as the shortfall is made up. The shock happens at day 20; around day 40, the system has settled into its new equilibrium.
 
 ```{python}
-#| label: step-change-demand-figure
+#| label: fig-step-change-demand
 
 experiments[0].plot()
 plt.show()
@@ -87,17 +100,19 @@ plt.show()
 A square pulse of demand sees an identical spike in order rate, but this time the demand spike ends before the new equilibrium is reached. This leads to a precipitous drop in the order rate to almost zero, before the steady original demand rate eats into the surplus that was acquired over the period of heightened demand. Increasing $d$ would flatten out the spikes in the order rate in both directions.
 
 ```{python}
-#| label: sq-pulse-demand-figure
+#| label: fig-sq-pulse-demand
 
 experiments[1].plot()
 plt.show()
 ```
 
-When demand follows a wave shape, we see that both inventory and the order rate follow that same wave pattern. At points the order rate drops to zero for days at a time, because excess stock accumulates at the previous peak just as demand begins to tumble in the next cycle. If returns to the factory were allowed, the owner would do so here. It's worth reflecting on how (un)happy the factory owners would be to supply such a variable number of cars - inventory strategies must take such factors into account as well as keeping customers happy and managing storage costs, and this is a demand scenario where we would want our inventory rule to directly account for the known periodic fluctuations of demand so that the order rate varies less.
+When demand follows a wave shape, we see that both inventory and the order rate follow a similar wave pattern, with the same periodicity. At points the order rate drops to zero for days at a time, because excess stock accumulates at the previous peak just as demand begins to tumble in the next cycle. If returns to the factory were allowed, the owner would do so here. It's worth reflecting on how (un)happy the factory owners would be to supply such a variable number of cars - inventory strategies must take such factors into account as well as keeping customers happy and managing storage costs, and this is a demand scenario where we would want our inventory rule to directly account for the known periodic fluctuations of demand so that the order rate varies less.
 
 ```{python}
-#| label: sine-wave-demand-figure
+#| label: fig-sine-wave-demand
 
 experiments[2].plot()
 plt.show()
 ```
+
+An intriguing and important characteristic of the order rate in all three scenarios, but most obviously seen in the final scenario of continuously varying demand, is that changes in demand become magnified in the order rate. For example, in @fig-sine-wave-demand, $D$ only varies between 5 and 15, but in order to compensate for those oscillations, $O$ must vary from zero to the low twenties. These outsized adjustments need to be made even in the idealised setting of perfect information (under our particular inventory management rule, it should be added).
