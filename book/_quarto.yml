@@ -1,0 +1,19 @@
+project:
+  type: book
+
+book:
+  title: "Simulating Dynamical Systems"
+  author: "Neil Deo"
+  date: "12/15/2026"
+  chapters:
+    - index.qmd
+    - car_inventory.qmd
+    - references.qmd
+
+bibliography: references.bib
+
+format:
+  html:
+    theme:
+      - cosmo
+      - brand

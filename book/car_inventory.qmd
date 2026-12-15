@@ -1,0 +1,32 @@
+# A starter system: the car dealership
+
+To understand some of the phenomena one finds when studying dynamical systems, we will use the first meaningfully analysed example in @meadows_thinking_2008: that of a car dealership. The fundamental model is simple:
+
+* the owner must retain inventory, $I(t)$ of cars to sell to customers, purchased from a factory;
+* customers purchase cars from the dealership at a daily rate measured instantaneously by demand, $D(t)$;
+* the owner seeks to maintain inventory at a fixed multiple of (what she perceives to be) the demand rate. In order to smooth adjustments out over a sensible window, to avoid sharp corrections which might cause logistical issues, she aims to make this corrections over a set number of days.
+
+The first two points here are fairly non-negotiable in any business which sells to customers. The third point, the inventory strategy, is more specific, but this is a common practice intended to balance having sufficient inventory on hand to avoid stockouts, while not maintaining excessive inventory which incurs a high storage cost.
+
+Note also that this inventory strategy is highly dependent upon exactly what measure of demand the owner can observe. The best scenario is that she has perfect information, i.e. knows $D(t)$ at time $t$. However, this is rather unrealistic - demand is an abstract, intangible concept after all - and so often we model different observation regimes.
+
+In order to get this system to do interesting things, we need $D(t)$ to vary in time - if demand is stationary, the system just remains at a flat equilibrium. We will see how different trajectories for $D$ combine with different information regimes.
+
+## Dynamics
+
+To specify the dynamics of the system, we need to define a few constants:
+
+* $c$, the **coverage multiplier** for target inventory. That is, at time $t$ the owner aims to achieve $I(t) = c D(t)$;
+* $d$, the **adjustment timespan**. At time $t$, the owner orders so that the target $I = c D$ will be achieved in exactly $d$ days.
+
+We can then write the dynamics of this system as a simple system of ordinary differential equations (ODEs):
+
+$$
+\frac{\mathrm{d}I}{\mathrm{d}t} = \frac{\max \left( c D - I , 0 \right)}{d}
+$$ {#eq-I-deriv}
+
+We assume that she cannot return cars to the factory, hence the max. 
+
+## Perfect information
+
+Equation (@eq-I-deriv) assumes that $D(t)$ is knowable at time $t$, i.e. the owner has perfect information. Later on we will remove this idealisation, but for now it is a useful benchmark for how the system behaves under different demand trajectories.
