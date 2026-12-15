@@ -45,10 +45,6 @@ class Scenario:
     model_days: int = 100
 
 
-def demand_step_change(t: float, initial_rate: float, subsequent_rate: float, change_day: float) -> float:
-    return initial_rate if t < change_day else subsequent_rate
-
-
 def sold(t: float, scenario: Scenario) -> float:
     return scenario.demand(t)
 
@@ -383,10 +379,20 @@ class PlotPanel:
         NDArray[np.float64],
     ]
 
+# DEMAND HELPERS
+
+
+def demand_step_change(t: float, initial_rate: float, subsequent_rate: float, change_day: float) -> float:
+    return initial_rate if t < change_day else subsequent_rate
+
+
+def demand_square_pulse(t: float, initial_rate: float, pulse_rate: float, pulse_start_day: float, pulse_end_day: float) -> float:
+    return initial_rate if t < pulse_start_day or t >= pulse_end_day else pulse_rate
+
 
 def main():
-    experiment = Experiment.compare_perception_regimes(
-        "Comparison of demand perception regimes",
+    demand_step = Experiment.compare_perception_regimes(
+        "Comparison of demand perception regimes: step change",
         Scenario(
             "Perfect information",
             100,
@@ -397,7 +403,38 @@ def main():
         4.0
     )
 
-    experiment.plot()
+    demand_pulse_short = Experiment.compare_perception_regimes(
+        "Comparison of demand perception regimes: short square pulse",
+        Scenario(
+            "Perfect information",
+            100,
+            10,
+            5,
+            lambda t: demand_square_pulse(t, 10, 20, 20, 26),
+        ),
+        4.0
+    )
+
+    demand_pulse_long = Experiment.compare_perception_regimes(
+        "Comparison of demand perception regimes: long square pulse",
+        Scenario(
+            "Perfect information",
+            100,
+            10,
+            5,
+            lambda t: demand_square_pulse(t, 10, 20, 20, 41),
+        ),
+        4.0
+    )
+
+    experiments = [
+        demand_step,
+        demand_pulse_short,
+        demand_pulse_long,
+    ]
+
+    for e in experiments:
+        e.plot()
 
     plt.show()
 
