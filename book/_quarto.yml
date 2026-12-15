@@ -14,6 +14,6 @@ bibliography: references.bib
 
 format:
   html:
-    theme:
-      - cosmo
-      - brand
+    theme: cosmo
+    code-fold: true
+    fig-format: svg

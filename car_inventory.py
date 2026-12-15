@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import dataclasses
 from typing import Callable, Self
-from math import ceil
+from math import ceil, sin, pi
 from matplotlib.figure import Figure
 import numpy as np
 from numpy.typing import NDArray
@@ -388,6 +388,14 @@ def demand_step_change(t: float, initial_rate: float, subsequent_rate: float, ch
 
 def demand_square_pulse(t: float, initial_rate: float, pulse_rate: float, pulse_start_day: float, pulse_end_day: float) -> float:
     return initial_rate if t < pulse_start_day or t >= pulse_end_day else pulse_rate
+
+
+def demand_sine_wave(t: float, initial_rate: float, amplitude: float, period: float):
+    if amplitude > initial_rate:
+        raise ValueError(
+            f"Sine wave with baseline {initial_rate} and amplitude {amplitude} will produce negative demand")
+
+    return initial_rate + amplitude * sin(2 * pi * t / period)
 
 
 def main():

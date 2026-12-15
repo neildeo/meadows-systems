@@ -30,3 +30,74 @@ We assume that she cannot return cars to the factory, hence the max.
 ## Perfect information
 
 Equation (@eq-I-deriv) assumes that $D(t)$ is knowable at time $t$, i.e. the owner has perfect information. Later on we will remove this idealisation, but for now it is a useful benchmark for how the system behaves under different demand trajectories.
+
+
+```{python}
+#| label: perfect-info-demand-scenarios
+#| out-width: 100%
+
+from car_inventory import Scenario, Experiment, demand_step_change, demand_square_pulse, demand_sine_wave
+import matplotlib.pyplot as plt
+
+INITIAL_INVENTORY = 100
+TARGET_INV_COVERAGE = 10
+ADJUSTMENT_TIMESPAN_DAYS = 5
+INITIAL_RATE = 10
+CHANGE_SIZE = 5
+PERIOD = 15
+
+d_step = lambda t: demand_step_change(t, INITIAL_RATE, INITIAL_RATE + CHANGE_SIZE, 20)
+d_square = lambda t: demand_square_pulse(t, INITIAL_RATE, INITIAL_RATE + CHANGE_SIZE, 20, 20 + PERIOD)
+d_sine = lambda t: demand_sine_wave(t, INITIAL_RATE, CHANGE_SIZE, PERIOD)
+
+scenarios = [
+    Scenario(
+        n,
+        INITIAL_INVENTORY,
+        TARGET_INV_COVERAGE,
+        ADJUSTMENT_TIMESPAN_DAYS,
+        d,
+    )
+    for n, d in [("Step change", d_step), ("Square pulse", d_square), ("Sine wave", d_sine)]
+]
+
+experiments = [
+    Experiment(
+        f"Demand shape: {s.name}",
+        [s],
+    )
+    for s in scenarios
+]
+
+for e in experiments:
+    e.run()
+```
+
+The particular values of parameters is not important here, let us focus on the behaviour of the system. 
+
+A step change in demand causes the order rate to shoot up, before gradually decreasing as the shortfall is made up. The shock happens at day 20; around day 40, the system has settled into its new equilibrium.
+
+```{python}
+#| label: step-change-demand-figure
+
+experiments[0].plot()
+plt.show()
+```
+
+A square pulse of demand sees an identical spike in order rate, but this time the demand spike ends before the new equilibrium is reached. This leads to a precipitous drop in the order rate to almost zero, before the steady original demand rate eats into the surplus that was acquired over the period of heightened demand. Increasing $d$ would flatten out the spikes in the order rate in both directions.
+
+```{python}
+#| label: sq-pulse-demand-figure
+
+experiments[1].plot()
+plt.show()
+```
+
+When demand follows a wave shape, we see that both inventory and the order rate follow that same wave pattern. At points the order rate drops to zero for days at a time, because excess stock accumulates at the previous peak just as demand begins to tumble in the next cycle. If returns to the factory were allowed, the owner would do so here. It's worth reflecting on how (un)happy the factory owners would be to supply such a variable number of cars - inventory strategies must take such factors into account as well as keeping customers happy and managing storage costs, and this is a demand scenario where we would want our inventory rule to directly account for the known periodic fluctuations of demand so that the order rate varies less.
+
+```{python}
+#| label: sine-wave-demand-figure
+
+experiments[2].plot()
+plt.show()
+```
