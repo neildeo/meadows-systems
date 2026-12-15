@@ -17,7 +17,7 @@ In order to get this system to do interesting things, we need $D(t)$ to vary in 
 To specify the dynamics of the system, we need to define a few constants:
 
 * $c$, the **coverage multiplier** for target inventory. That is, at time $t$ the owner aims to achieve $I(t) = c D(t)$;
-* $d$, the **inventory adjustment time constant**. At time $t$, the owner orders so that the target $I = c D$ would be achieved in exactly $d$ days, assuming all values remain constant over that period.
+* $d$, the **inventory adjustment time constant**. At time $t$, the owner orders so that the target $I = c D$ would be achieved in exactly $d$ days, assuming the correction rate remain constant over that period.
 
 Intuitively, larger $c$ values are more conservative: they reduce the risk of stockouts, but result in a larger inventory accumulating which costs more to store and maintain. Larger $d$ values smooth out changes to the order rate over a longer window, which keeps the order rate stable, but if demand is changing rapidly then ordering may not keep up.
 
@@ -34,17 +34,25 @@ $$
 \frac{\mathrm{d}I}{\mathrm{d}t} = O(t) - D(t)
 $$ {#eq-I-deriv}
 
+Some further assumptions made by this model:
+
+* Orders from the factory are fulfilled instantaneously (zero lead time);
+* The factory has infinite capacity, so $O(t)$ can be as big as we need;
+* All customer demand is fulfilled, which is a consequence of the previous point, and this happens instantaneously (zero delivery time).
+
+Again, later we relax some of these assumptions to see the impact on the system.
+
 ## Perfect information
 
-Equation (@eq-I-deriv) assumes that $D(t)$ is knowable at time $t$, i.e. the owner has perfect information. Later on we will remove this idealisation, but for now it is a useful benchmark for how the system behaves under different demand trajectories.
+Equation (@eq-O-defn) assumes that $D(t)$ is knowable at time $t$, i.e. the owner has perfect information. Later on we will remove this idealisation, but for now it is a useful benchmark for how the system behaves under different demand trajectories. As long as $O$ is suitably defined, the dynamics equation (@eq-I-deriv) holds.
 
 We use the following parameter values:
 
 | Parameter | Value |
 | --------- | ----: |
-| Coverage multiplier, $c$ | 10 |
-| Adjustment time constant, $d$ | 5 |
-| Initial inventory | 100 |
+| Coverage multiplier, $c$ | 10 days |
+| Adjustment time constant, $d$ | 5 days |
+| Initial inventory | 100 cars |
 
 These are somewhat arbitrarily chosen, but they allow us to view simple behaviour of the system in different scenarios.
 
