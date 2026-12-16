@@ -150,7 +150,7 @@ $$ {#eq-perc-demand-fixed-lag}
 Essentially, the owner's information is always $L$ days out of date. As one would expect, in cases where demand fluctuates wildly, this risks being extremely inaccurate, and it might be better to take an average of recent demand observations:
 
 $$
-P(t) = \frac{1}{L} \int_{t - \ell}^t D(s) \,\mathrm{d}s.
+P(t) = \frac{1}{\ell} \int_{t - \ell}^t D(s) \,\mathrm{d}s.
 $$ {#eq-perc-demand-rolling-avg}
 
 Don't be put off by the integration symbols - this is just an average of demand over the past $\ell$ days.
@@ -173,13 +173,13 @@ Each perception regime encodes a distribution of information used to make the de
 * with a rolling average as in (@eq-perc-demand-rolling-avg), the distribution is uniform over $[t - \ell, t]$;
 * with exponential smoothing, the distribution is exponentially decaying in time across $[0, t]$, controlled by $\tau_P$.
 
-One simple way to align these three is to choose parameters such that the **mean age of information** is equal[^1], namely
+One simple way to align these three is to choose parameters such that the **mean age of information** is equal, namely
 
 $$ 
 L = \frac{\ell}{2} = \tau_P .
 $$
 
-[^1]: While we choose these parameters according to the stated equation, technically the final equality holds only approximately. In the case of exponential smoothing, the distribution of information age is a *truncated* exponential distribution with rate parameter $1 / \tau_P$ and max value $t$, whose mean will therefore be slightly smaller than $\tau_P$. Equality holds in the limit $t \to \infty$.
+Technically, this equality relies on some assumptions about how to model demand simultaneously for all time, but we gloss over those details here.
 
 ### Comparing regimes
 
@@ -207,10 +207,9 @@ plt.show()
 Even this simple demand shock reveals some interesting behaviour about imperfect information:
 
 * Under all three imperfect perception regimes, there is an initial drop in inventory when the demand spike hits. Unlike in the perfect information case, the owner can't even replace everything that's sold instantaneously.
-* It seems that the fixed lag estimate of demand matches the true demand trajectory most closely, followed by the rolling average, and finally exponential smoothing.
-* However, the inventory and order rate graphs seem to tell the opposite story: exponential smoothing shows the least variation in order rate, with the fixed lag scenario requiring a huge spike in order rate to compensate for the dent in inventory built up during the lag period.
+* Exponential smoothing shows the least variation in order rate and inventory, with the fixed lag scenario requiring a huge spike in order rate to compensate for the dent in inventory built up during the lag period. This is desirable for an inventory management rule, since it keeps storage costs steady and the car factory happy with predictable order numbers.
 
-This captures an essential idea in dynamical systems: **optimising an input (in this case, estimated or perceived demand $P$) does not always optimise outcomes (variation in inventory and order rate)**. Indeed, if those are the only outcomes of interest, it is reasonable to say that the exponentially smoothed case is actually preferable to using perfect information! In this particular scenario, exponential smoothing performs particularly well because it is both sensitive to large shifts in demand, since recent observations are highly weighted, but it also retains a memory of the whole trajectory which dampens wilder oscillations.
+This captures an essential idea in dynamical systems: **optimising an input (in this case, estimated or perceived demand $P$) does not always optimise outcomes (variation in inventory and order rate)**. In this particular scenario, exponential smoothing performs particularly well because it is both sensitive to large shifts in demand, since recent observations are highly weighted, but it also retains a memory of the whole trajectory which dampens wilder oscillations. 
 
 A briefly sustained increase in demand displays a similar behaviour, though in this case, the rolling average and exponential smoothing scenarios look more similar. Both exhibit very comparable inventory profiles to perfect information but with a less variable order rate.
 
@@ -275,3 +274,11 @@ experiment.plot()
 plt.show()
 ```
 
+A key observation, and a reason for these phenomena, is that (perceived) demand is used to answer two separate questions in this model:
+
+1. **Replenishment**: how many cars should I order to replace what I just sold?
+2. **Forecasting**: how many cars will I sell in the future?
+
+These two concerns correspond directly to terms in @eq-O-defn. Of course, a smart owner will try to separate these concerns. For question 1, perfect information is the undisputed best possible scenario. But for question 2, the way we've modelled the perfect information scenario assumes a "naive forecast": the owner assumes that what has just happened will continue to happen. In general, we've tied together the problems of immediate observation and forecasting through our formulation of the problem, and the times when these two problems trade off directly against one another is precisely when we can reach supposedly surprising conclusions such as "exponential smoothing outperforms perfect information under certain demand trajectories".
+
+Later on, we will distinguish the roles of instantaneous observation and forecasting. For now, we keep them tied together as we add in new features to our system.
