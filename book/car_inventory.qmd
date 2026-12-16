@@ -17,7 +17,7 @@ In order to get this system to do interesting things, we need $D(t)$ to vary in 
 To specify the dynamics of the system, we need to define a few constants:
 
 * $c$, the **coverage multiplier** for target inventory. That is, at time $t$ the owner aims to achieve $I(t) = c D(t)$;
-* $d$, the **inventory adjustment time constant**. At time $t$, the owner orders so that the target $I = c D$ would be achieved in exactly $d$ days, assuming the correction rate remain constant over that period.
+* $d$, the **inventory adjustment time constant**. At time $t$, the owner orders so that the target $I = c D$ would be achieved in exactly $d$ days, assuming the correction rate remains constant over that period.
 
 Intuitively, larger $c$ values are more conservative: they reduce the risk of stockouts, but result in a larger inventory accumulating which costs more to store and maintain. Larger $d$ values smooth out changes to the order rate over a longer window, which keeps the order rate stable, but if demand is changing rapidly then ordering may not keep up.
 
@@ -38,7 +38,7 @@ Some further assumptions made by this model:
 
 * Orders from the factory are fulfilled instantaneously (zero lead time);
 * The factory has infinite capacity, so $O(t)$ can be as big as we need;
-* All customer demand is fulfilled, which is a consequence of the previous point, and this happens instantaneously (zero delivery time).
+* All customer demand is fulfilled instantaneously (zero delivery time).
 
 Again, later we relax some of these assumptions to see the impact on the system.
 
@@ -53,6 +53,7 @@ We use the following parameter values:
 | Coverage multiplier, $c$ | 10 days |
 | Adjustment time constant, $d$ | 5 days |
 | Initial inventory | 100 cars |
+| Initial demand | 10 cars/day |
 
 These are somewhat arbitrarily chosen, but they allow us to view simple behaviour of the system in different scenarios.
 
@@ -124,3 +125,153 @@ plt.show()
 ```
 
 An intriguing and important characteristic of the order rate in all three scenarios, but most obviously seen in the final scenario of continuously varying demand, is that changes in demand become magnified in the order rate. For example, in @fig-sine-wave-demand, $D$ only varies between 5 and 15, but in order to compensate for those oscillations, $O$ must vary from zero to the low twenties. These outsized adjustments need to be made even in the idealised setting of perfect information (under our particular inventory management rule, it should be added).
+
+
+## Perceived demand
+
+In general, it is not that reasonable for the owner to *exactly know* $D(t)$ at time $t$, particularly if it is varying. While she certainly has some idea of the current demand, and even some ideas about future demand, she must ultimately base her decision on her assessment of the demand at time $t$ rather than the (unknown) true value. We call this quantity *perceived demand*, $P(t)$. If the owner has good information, we expect that $P(t) \approx D(t)$.
+
+The fundamental dynamics of the model as described by Equation (@eq-I-deriv) stay the same - in particular, the $-D(t)$ term on the right-hand side remains, since $D(t)$ cars actually get sold at time $t$. The equation which changes is the definition of $O(t)$, which is now:
+
+$$
+O(t) = \max \left( P(t) + \frac{c P(t) - I(t)}{d} , 0 \right).
+$$ {#eq-O-perceived-defn}
+
+This is just (@eq-O-defn) with $D$ replaced everywhere by $P$.
+
+### Perception regimes
+
+There are many possible ways to model $P(t)$. The simplest is probably a fixed information lag of $L$ days, in which case
+
+$$
+P(t) = D(t - L).
+$$ {#eq-perc-demand-fixed-lag}
+
+Essentially, the owner's information is always $L$ days out of date. As one would expect, in cases where demand fluctuates wildly, this risks being extremely inaccurate, and it might be better to take an average of recent demand observations:
+
+$$
+P(t) = \frac{1}{L} \int_{t - \ell}^t D(s) \,\mathrm{d}s.
+$$ {#eq-perc-demand-rolling-avg}
+
+Don't be put off by the integration symbols - this is just an average of demand over the past $\ell$ days.
+
+The rolling average in (@eq-perc-demand-rolling-avg) weights all historical measurements equally. In practice, the owner may wish to prioritise more recent information. One way to do this is by using *exponential smoothing*:
+
+$$
+\frac{\mathrm{d} P}{\mathrm{d} t} = \frac{D(t) - P(t)}{\tau_P},
+$$ {#eq-perc-demand-exp-smooth}
+
+where $\tau_P$ is the *exponential smoothing constant*, measured in days. Again, while it seems complicated to specify $P$ using an ODE, the idea is quite simple: the owner adjusts her demand estimate more aggressively when previous estimates were far off. The precise magnitude of those adjustments is controlled by the parameter $\tau_P$. The equation (@eq-perc-demand-exp-smooth) can be solved analytically in terms of $D$, and the solution is (up to an initial constant) an exponentially weighted average of $D$ over the time period $[0, t]$, with exponential rate constant $\tau_P^{-1}$. Thus larger values of $\tau_P$ result in a "flatter" time average, whereas smaller values of $\tau_P$ very sharply downweight historical observations.
+
+### A fair comparison: mean information age
+
+Each of the regimes described above has a free parameter which needs to be chosen, so when comparing them, we must consider: how can we do so fairly?
+
+Each perception regime encodes a distribution of information used to make the demand estimate:
+
+* with a fixed lag as in (@eq-perc-demand-fixed-lag), the distribution is a point mass at $t - L$;
+* with a rolling average as in (@eq-perc-demand-rolling-avg), the distribution is uniform over $[t - \ell, t]$;
+* with exponential smoothing, the distribution is exponentially decaying in time across $[0, t]$, controlled by $\tau_P$.
+
+One simple way to align these three is to choose parameters such that the **mean age of information** is equal[^1], namely
+
+$$ 
+L = \frac{\ell}{2} = \tau_P .
+$$
+
+[^1]: While we choose these parameters according to the stated equation, technically the final equality holds only approximately. In the case of exponential smoothing, the distribution of information age is a *truncated* exponential distribution with rate parameter $1 / \tau_P$ and max value $t$, whose mean will therefore be slightly smaller than $\tau_P$. Equality holds in the limit $t \to \infty$.
+
+### Comparing regimes
+
+@fig-perc-comp-step shows what happens in each perception regime under a step change in demand, with a mean information age of 4:
+
+```{python}
+#| label: fig-perc-comp-step
+experiment = Experiment.compare_perception_regimes(
+    "Perception regimes compared: demand step change",
+    Scenario(
+        "Perfect information",
+        INITIAL_INVENTORY,
+        TARGET_INV_COVERAGE,
+        ADJUSTMENT_TIMESPAN_DAYS,
+        d_step,
+    ),
+    4.0,
+)
+
+experiment.plot()
+
+plt.show()
+```
+
+Even this simple demand shock reveals some interesting behaviour about imperfect information:
+
+* Under all three imperfect perception regimes, there is an initial drop in inventory when the demand spike hits. Unlike in the perfect information case, the owner can't even replace everything that's sold instantaneously.
+* It seems that the fixed lag estimate of demand matches the true demand trajectory most closely, followed by the rolling average, and finally exponential smoothing.
+* However, the inventory and order rate graphs seem to tell the opposite story: exponential smoothing shows the least variation in order rate, with the fixed lag scenario requiring a huge spike in order rate to compensate for the dent in inventory built up during the lag period.
+
+This captures an essential idea in dynamical systems: **optimising an input (in this case, estimated or perceived demand $P$) does not always optimise outcomes (variation in inventory and order rate)**. Indeed, if those are the only outcomes of interest, it is reasonable to say that the exponentially smoothed case is actually preferable to using perfect information! In this particular scenario, exponential smoothing performs particularly well because it is both sensitive to large shifts in demand, since recent observations are highly weighted, but it also retains a memory of the whole trajectory which dampens wilder oscillations.
+
+A briefly sustained increase in demand displays a similar behaviour, though in this case, the rolling average and exponential smoothing scenarios look more similar. Both exhibit very comparable inventory profiles to perfect information but with a less variable order rate.
+
+```{python}
+#| label: fig-perc-comp-square-short
+experiment = Experiment.compare_perception_regimes(
+    "Perception regimes compared: demand square wave",
+    Scenario(
+        "Perfect information",
+        INITIAL_INVENTORY,
+        TARGET_INV_COVERAGE,
+        ADJUSTMENT_TIMESPAN_DAYS,
+        d_square,
+    ),
+    4.0,
+)
+
+experiment.plot()
+
+plt.show()
+```
+
+It's interesting to see what happens if we increase the mean information age - in @fig-perc-comp-square-long, it's 8 rather than 4. In this scenario it's clear that we get an overall "calmer", less variable performance from the rolling average or exponential smoothing regimes, compared to perfect information. It is precisely the fact that we incorporate more history into our estimate of $D$ that we get less variation - because the demand shock only lasts for 5 days, including 8 days of information on average means that just after the shock we still have the original level of demand in our observations, whereas with a mean information age of 4, we "forgot" the initial baseline level and had to "relearn" it.
+
+```{python}
+#| label: fig-perc-comp-square-long
+experiment = Experiment.compare_perception_regimes(
+    "Perception regimes compared: demand square wave, longer mean info age",
+    Scenario(
+        "Perfect information",
+        INITIAL_INVENTORY,
+        TARGET_INV_COVERAGE,
+        ADJUSTMENT_TIMESPAN_DAYS,
+        d_square,
+    ),
+    8.0,
+)
+
+experiment.plot()
+
+plt.show()
+```
+
+One could reasonably argue that @fig-perc-comp-square-long is cheating slightly - we've engineered a demand trajectory where taking a longer history into account is beneficial, since once the shock passes, history repeats itself. If demand grows linearly, for example, we end up seeing the imperfect information regimes lag behind the perfect information case in terms of inventory:
+
+```{python}
+#| label: fig-perc-comp-linear
+experiment = Experiment.compare_perception_regimes(
+    "Perception regimes compared: demand grows linearly",
+    Scenario(
+        "Perfect information",
+        INITIAL_INVENTORY,
+        TARGET_INV_COVERAGE,
+        ADJUSTMENT_TIMESPAN_DAYS,
+        lambda t: INITIAL_RATE + 0.08 * t,
+    ),
+    4.0,
+)
+
+experiment.plot()
+
+plt.show()
+```
+
