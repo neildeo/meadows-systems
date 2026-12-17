@@ -155,13 +155,13 @@ $$ {#eq-perc-demand-rolling-avg}
 
 Don't be put off by the integration symbols - this is just an average of demand over the past $\ell$ days.
 
-The rolling average in (@eq-perc-demand-rolling-avg) weights all historical measurements equally. In practice, the owner may wish to prioritise more recent information. One way to do this is by using *exponential smoothing*:
+The rolling average in (@eq-perc-demand-rolling-avg) weights all historical measurements within its measurement window equally. In practice, the owner may wish to prioritise more recent information. One way to do this is by using *exponential smoothing*:
 
 $$
 \frac{\mathrm{d} P}{\mathrm{d} t} = \frac{D(t) - P(t)}{\tau_P},
 $$ {#eq-perc-demand-exp-smooth}
 
-where $\tau_P$ is the *exponential smoothing constant*, measured in days. Again, while it seems complicated to specify $P$ using an ODE, the idea is quite simple: the owner adjusts her demand estimate more aggressively when previous estimates were far off. The precise magnitude of those adjustments is controlled by the parameter $\tau_P$. The equation (@eq-perc-demand-exp-smooth) can be solved analytically in terms of $D$, and the solution is (up to an initial constant) an exponentially weighted average of $D$ over the time period $[0, t]$, with exponential rate constant $\tau_P^{-1}$. Thus larger values of $\tau_P$ result in a "flatter" time average, whereas smaller values of $\tau_P$ very sharply downweight historical observations.
+where $\tau_P$ is the *exponential smoothing constant*, measured in days. Again, while it seems complicated to specify $P$ using an ODE, the idea is quite simple: the owner adjusts her demand estimate more aggressively when it's far away from the current true value. The precise magnitude of those adjustments is controlled by the parameter $\tau_P$. The equation (@eq-perc-demand-exp-smooth) can be solved analytically in terms of $D$, and the solution is (up to an initial constant) an exponentially weighted average of $D$ over the time period $[0, t]$, with exponential rate constant $\tau_P^{-1}$. Thus larger values of $\tau_P$ result in a "flatter" time average, whereas smaller values of $\tau_P$ very sharply downweight historical observations.
 
 ### A fair comparison: mean information age
 
