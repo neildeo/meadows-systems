@@ -1,0 +1,5 @@
+# Discrete event simulation
+
+* Experiment with DES formulations of the car inventory problem
+* What changes from the continuous evolution ODE model?
+* Do we recover the interesting dynamics from @sec-continuous-evolution-model?

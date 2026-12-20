@@ -8,6 +8,8 @@ book:
   chapters:
     - index.qmd
     - car_inventory.qmd
+    - discrete_event_simulation.qmd
+    - imperfect_information.qmd
     - references.qmd
 
 bibliography: references.bib

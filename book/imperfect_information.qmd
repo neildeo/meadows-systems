@@ -1,0 +1,5 @@
+# Imperfect information
+
+* What *is* imperfect information? Perception delays, obfuscation, what actors in the model do/don't know and when
+* What is the impact of imperfect information?
+* Does it differ between continuous evolution and DES models?

@@ -1,4 +1,4 @@
-# A starter system: the car dealership
+# A starter system: the car dealership {#sec-continuous-evolution-model}
 
 To understand some of the phenomena one finds when studying dynamical systems, we will use the first detailed example in @meadows_thinking_2008: that of a car dealership. The fundamental model is simple:
 
@@ -8,9 +8,11 @@ To understand some of the phenomena one finds when studying dynamical systems, w
 
 The first two points here are fairly non-negotiable in any business which sells to customers. The third point, the inventory strategy, is more specific, but this is a common practice intended to balance having sufficient inventory on hand to avoid stockouts, while not maintaining excessive inventory which incurs a high storage cost.
 
-Note also that this inventory strategy is highly dependent upon exactly what measure of demand the owner can observe. The idealised scenario is that she has perfect information, i.e. knows $D(t)$ at time $t$. However, this is rather unrealistic - demand is an abstract, intangible concept after all - and so often we model different observation regimes.
+Note also that this inventory strategy is highly dependent upon exactly what measure of demand the owner can observe. For now, we work under the idealised assumption is that she has perfect information, i.e. knows $D(t)$ at time $t$. In practice, perfect knowledge of $D(t)$ would have to be replaced by an estimate and/or a forecast. However, even with perfect information, we shall see that some interesting phenomena arise in the system.
 
-In order to get this system to do interesting things, we need $D(t)$ to vary in time - if demand is stationary, the system just settles into a stable equilibrium in a straightforward manner (this is certainly not the case for all dynamical systems!). We will see how different trajectories for $D$ combine with different information regimes.
+Different trajectories of $D$ model different demand scenarios - naturally, any given inventory strategy is better suited to some scenarios, and performs worse for others. It is therefore important to observe the performance of a strategy against a variety of scenarios, which mathematically corresponds to providing different functions $t \mapsto D(t)$.
+
+Lastly, it is important to observe that we keep demand *exogenous* - that is, from the perspective of the actors in the model (e.g. the dealership owner), these are God-given facts of the universe which cannot be influenced or altered. In particular, this precludes any attempts from the owner to control demand, for example by closing the dealership over certain periods of time, or using spending on advertising campaigns to increase demand.
 
 ## Dynamics
 
@@ -125,3 +127,10 @@ plt.show()
 ```
 
 An intriguing and important characteristic of the order rate in all three scenarios, but most obviously seen in the final scenario of continuously varying demand, is that changes in demand become magnified in the order rate. For example, in @fig-sine-wave-demand, $D$ only varies between 5 and 15, but in order to compensate for those oscillations, $O$ must vary from zero to the low twenties. These outsized adjustments need to be made even in the idealised setting of perfect information (under our particular inventory management rule, it should be added).
+
+
+## Material delays
+
+
+## Managing the supply line
+
