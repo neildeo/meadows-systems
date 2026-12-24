@@ -21,27 +21,45 @@ class SimulationResult:
     inventory: NDArray[np.int64]
     demand: NDArray[np.int64]
     ordered: NDArray[np.int64]
+    sold: NDArray[np.int64]
 
 
 def simulate(scenario: Scenario) -> SimulationResult:
-    t_points = np.linspace(0, scenario.model_days,
-                           scenario.model_days, dtype=np.int64)
+    n = scenario.model_days
+    t_points = np.arange(n + 1)
 
-    inventory = ordered = np.zeros(scenario.model_days, dtype=np.int64)
-    demand = np.vectorize(scenario.demand)(t_points)
+    inventory = np.zeros(n + 1, dtype=np.int64)
+    ordered = np.zeros(n, dtype=np.int64)
+    sold = np.zeros(n, dtype=np.int64)
+
+    demand = np.array(
+        [scenario.demand(t) for t in range(n)],
+        dtype=np.int64,
+    )
 
     inventory[0] = scenario.initial_inventory
 
-    for t in t_points[1:]:
-        current_inv = inventory[t - 1]
-        sold = max(demand[t - 1], 0)
+    for t in range(n):
+        current_inv = inventory[t]
 
-        desired_inv = scenario.target_inv_coverage_days * demand[t - 1]
-        shortfall = desired_inv - current_inv // scenario.target_inv_coverage_days
-        current_order = max(shortfall, 0)
+        desired_inv = (
+            scenario.target_inv_coverage_days * demand[t]
+        )
 
-        inventory[t] = current_inv - sold + current_order
-        ordered[t] = current_order
+        shortfall = desired_inv - current_inv
+        correction = shortfall / scenario.inv_adjustment_time_days
+
+        ordered[t] = max(0, round(demand[t] + correction))
+
+        # Assume orders are delivered before any sales, i.e. at start of day
+        sold[t] = min(
+            demand[t],
+            current_inv + ordered[t],
+        )
+
+        inventory[t + 1] = (
+            current_inv + ordered[t] - sold[t]
+        )
 
     return SimulationResult(
         scenario,
@@ -49,4 +67,5 @@ def simulate(scenario: Scenario) -> SimulationResult:
         inventory,
         demand,
         ordered,
+        sold,
     )
